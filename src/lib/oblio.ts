@@ -107,7 +107,12 @@ export async function issueOblioDocument(kind: OblioDocKind, orderId: string): P
 
     const claim = await supabase.from('oblio_operations').insert({ order_id: order.id, kind, state: 'pending' })
     if (claim.error) return { success: false, error: 'Operație deja pornită; verifică documentul în Oblio înainte de reîncercare.', status: 409 }
-    const token = await getToken()
+    // Eliberam „blocajul” doar cand stim sigur ca Oblio nu a emis nimic (auth esuat sau refuz 4xx);
+    // la cadere de retea sau 5xx il pastram, ca sa nu dublam un document posibil emis.
+    const releaseClaim = () => supabase.from('oblio_operations').delete()
+      .eq('order_id', order.id).eq('kind', kind).eq('state', 'pending')
+    let token: string
+    try { token = await getToken() } catch (e) { await releaseClaim(); throw e }
     const r = await fetch(`https://www.oblio.eu/api/docs/${kind}`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -118,6 +123,7 @@ export async function issueOblioDocument(kind: OblioDocKind, orderId: string): P
     try { d = JSON.parse(text) } catch { /* raspuns non-JSON */ }
     if (!r.ok || !d?.data?.number) {
       const msg = d?.statusMessage || d?.message || text.slice(0, 300) || 'Răspuns necunoscut de la Oblio.'
+      if (r.status >= 400 && r.status < 500) await releaseClaim()
       return { success: false, error: `Oblio a refuzat ${kind === 'invoice' ? 'factura' : 'proforma'}: ` + msg, status: 400, details: d }
     }
     const doc = { series: d.data.seriesName || series, number: d.data.number, link: d.data.link || null, issuedAt: new Date().toISOString() }

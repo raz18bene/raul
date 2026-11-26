@@ -77,7 +77,7 @@ export default function CheckoutPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const shippingCost = shipping === 'sediu' ? 0 : 20
+  const shippingCost = shipping === 'sediu' ? 0 : shipping === 'easybox' ? 15 : 25
   const orderTotal = total + shippingCost
 
   function setField(k: string, v: string) { setForm(f => ({ ...f, [k]: v })) }
@@ -236,8 +236,8 @@ export default function CheckoutPage() {
               <h2 className="card-title">2. Metodă de Livrare</h2>
               <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
                 {[
-                  { value: 'sameday' as Shipping, icon: '🚚', label: 'Livrare SameDay', sub: '24-48h, oriunde în țară', price: '20,00 RON' },
-                  { value: 'easybox' as Shipping, icon: '📦', label: 'Livrare în easybox', sub: 'Alegi punctul de pe hartă', price: '20,00 RON' },
+                  { value: 'sameday' as Shipping, icon: '🚚', label: 'Livrare SameDay', sub: '24-48h, oriunde în țară', price: '25,00 RON' },
+                  { value: 'easybox' as Shipping, icon: '📦', label: 'Livrare în easybox', sub: 'Alegi punctul de pe hartă', price: '15,00 RON' },
                   { value: 'sediu' as Shipping, icon: '🏢', label: 'Ridicare de la sediu', sub: 'Timișoara, 3 August 1919, nr. 21', price: 'GRATUIT' },
                 ].map(opt => (
                   <label

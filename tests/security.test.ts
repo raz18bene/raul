@@ -10,7 +10,7 @@ import { POST as netopiaStart } from '../src/app/api/netopia/route'
 import { GET as privateDownload } from '../src/app/api/print3d-files/route'
 import { POST as withdrawalRetry } from '../src/app/api/withdrawals/confirmations/route'
 import { POST as samedayPost, GET as samedayGet } from '../src/app/api/sameday/route'
-import { checkoutInput, storedOrderTotal } from '../src/lib/checkout'
+import { checkoutInput, storedOrderTotal, shippingCents } from '../src/lib/checkout'
 import { tokenMatches, validateStripeSession } from '../src/lib/payments'
 import { verifyNetopia, validateNetopiaPayment } from '../src/lib/netopia-verification'
 import { attachmentProof, verifyAttachment } from '../src/lib/private-files'
@@ -44,6 +44,15 @@ test('checkout accepts IDs and integer quantities and rejects shipping manipulat
   assert.deepEqual(checkoutInput(raw).items,[{id:order.id,quantity:1}])
   for(const quantity of [0,-1,1.5,'2',Infinity,1000])assert.throws(()=>checkoutInput({...raw,items:[{id:order.id,quantity}]}))
   assert.throws(()=>checkoutInput({...raw,shippingCost:20})); assert.throws(()=>storedOrderTotal({...order,total_amount:0.01}))
+})
+test('shipping: sediu 0, easybox 15, curier 25 RON; comenzile vechi cu 20 RON raman acceptate',()=>{
+  assert.deepEqual(['sediu','easybox','sameday','altceva',undefined].map(shippingCents),[0,1500,2500,-1,-1])
+  const line=[{quantity:1,unit_price:10,total_price:10}]
+  const total=(method:string,cost:number,amount:number)=>storedOrderTotal({order_items:line,shipping_method:method,shipping_cost:cost,total_amount:amount})
+  assert.equal(total('easybox',15,25),2500); assert.equal(total('sameday',25,35),3500); assert.equal(total('sediu',0,10),1000)
+  assert.equal(total('sameday',20,30),3000); assert.equal(total('easybox',20,30),3000)
+  assert.throws(()=>total('sameday',15,25)); assert.throws(()=>total('easybox',25,35)); assert.throws(()=>total('sediu',20,30))
+  assert.throws(()=>total('sameday',10,20)); assert.throws(()=>total('necunoscut',20,30))
 })
 test('guest checkout tokens must match their stored hash',()=>{
   const token='b'.repeat(64),hash=createHash('sha256').update(token).digest('hex')

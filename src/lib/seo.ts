@@ -38,7 +38,7 @@ export function offerPolicies(slug: string | undefined, inStock: boolean) {
     ...(inStock ? { shippingDetails: {
       '@type': 'OfferShippingDetails',
       shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'RO' },
-      shippingRate: { '@type': 'MonetaryAmount', value: 20, currency: 'RON' },
+      shippingRate: { '@type': 'MonetaryAmount', value: 25, currency: 'RON' },
       deliveryTime: { '@type': 'ShippingDeliveryTime',
         transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' } },
       shippingSettingsLink: `${SITE_URL}/politica-livrare`,

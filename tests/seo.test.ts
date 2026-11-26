@@ -29,7 +29,7 @@ test('JSON-LD safely round-trips catalog text including a closing script tag', (
 
 test('commercial markup follows published policies, excluding custom goods and unknown restock dates', () => {
   const policy = offerPolicies('filamente-3d', true)
-  assert.equal(policy.shippingDetails?.shippingRate.value, 20)
+  assert.equal(policy.shippingDetails?.shippingRate.value, 25)
   assert.equal(policy.hasMerchantReturnPolicy?.merchantReturnDays, 14)
   assert.match(policy.hasMerchantReturnPolicy!.returnFees, /ReturnFeesCustomerResponsibility$/)
   assert.equal(offerPolicies('filamente-3d', false).shippingDetails, undefined)

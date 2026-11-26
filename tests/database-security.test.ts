@@ -11,14 +11,14 @@ test('PostgreSQL migrations: atomic checkout, payment integrity and restrictive 
   try {
     for (const file of ['tests/fixtures/store-schema.sql', 'supabase/migrations/202611160001_secure_checkout.sql',
       'supabase/migrations/202611160002_access_and_privacy.sql', 'supabase/migrations/202611160003_private_print_files.sql',
-      'supabase/migrations/202611160004_withdrawals.sql']) await db.exec(await readFile(file, 'utf8'))
+      'supabase/migrations/202611160004_withdrawals.sql', 'supabase/migrations/202611260001_shipping_prices.sql']) await db.exec(await readFile(file, 'utf8'))
     await db.query('insert into products(id,name,price,sale_price,stock,is_active) values($1,$2,50,40,5,true)', [pid,'Catalog item'])
-    const create = async (cart: unknown = items, expected: number | null = 10000) => (await db.query<any>(
+    const create = async (cart: unknown = items, expected: number | null = 10500) => (await db.query<any>(
       'select create_secure_order($1::jsonb,$2::jsonb,null,$3,$4) as result', [JSON.stringify(customer),JSON.stringify(cart),'a'.repeat(64),expected])).rows[0].result
     let order: any
     await t.test('prices and names are read from the catalog, not cart fields', async () => {
       order = await create([{ ...items[0], price: 0.01, name: 'Forged', total_price: 0.02 }])
-      assert.equal(Number(order.total),100)
+      assert.equal(Number(order.total),105)
       const row = (await db.query<any>('select * from order_items where order_id=$1',[order.orderId])).rows[0]
       assert.equal(row.product_name,'Catalog item'); assert.equal(Number(row.unit_price),40); assert.equal(Number(row.total_price),80)
     })
@@ -36,15 +36,15 @@ test('PostgreSQL migrations: atomic checkout, payment integrity and restrictive 
     })
     let attempt: any
     await t.test('payment is bound to registered provider, transaction, currency and amount', async () => {
-      attempt=(await db.query<any>("insert into payment_attempts(order_id,provider,provider_id,amount_cents,currency,status) values($1,'stripe','cs_test',10000,'ron','open') returning *",[order.orderId])).rows[0]
-      for (const params of [['netopia','cs_test',10000,'ron'],['stripe','other',10000,'ron'],['stripe','cs_test',1,'ron'],['stripe','cs_test',10000,'eur'],
-        [null,'cs_test',10000,'ron'],['stripe',null,10000,'ron'],['stripe','cs_test',null,'ron'],['stripe','cs_test',10000,null]]) {
+      attempt=(await db.query<any>("insert into payment_attempts(order_id,provider,provider_id,amount_cents,currency,status) values($1,'stripe','cs_test',10500,'ron','open') returning *",[order.orderId])).rows[0]
+      for (const params of [['netopia','cs_test',10500,'ron'],['stripe','other',10500,'ron'],['stripe','cs_test',1,'ron'],['stripe','cs_test',10500,'eur'],
+        [null,'cs_test',10500,'ron'],['stripe',null,10500,'ron'],['stripe','cs_test',null,'ron'],['stripe','cs_test',10500,null]]) {
         await assert.rejects(db.query('select record_verified_payment($1,$2,$3,$4,$5,$6,true)',[attempt.id,params[0],params[1],'forged',params[2],params[3]]))
       }
       assert.equal((await db.query<any>('select payment_status from orders where id=$1',[order.orderId])).rows[0].payment_status,'pending')
     })
     await t.test('duplicate and delayed notifications cannot downgrade a paid order', async () => {
-      const call=(id:string,paid:boolean)=>db.query<any>("select record_verified_payment($1,'stripe','cs_test',$2,10000,'ron',$3) result",[attempt.id,id,paid])
+      const call=(id:string,paid:boolean)=>db.query<any>("select record_verified_payment($1,'stripe','cs_test',$2,10500,'ron',$3) result",[attempt.id,id,paid])
       assert.equal((await call('evt_ok',true)).rows[0].result,true)
       assert.equal((await call('evt_ok',true)).rows[0].result,false)
       assert.equal((await call('evt_late_failure',false)).rows[0].result,false)
@@ -86,6 +86,15 @@ test('PostgreSQL migrations: atomic checkout, payment integrity and restrictive 
       assert.equal(a.id,b.id); assert.equal(a.submitted_at,b.submitted_at)
       assert.equal((await db.query<any>('select count(*)::int n from contact_requests')).rows[0].n,1)
       await assert.rejects(db.query('select register_withdrawal($1,$2,$3,$4,$5,$6)',[args[0],'different',...args.slice(2)]))
+    })
+    await t.test('shipping is fixed by method: sediu 0, easybox 15, sameday 25 RON', async () => {
+      for (const [method, total] of [['sediu', 80], ['easybox', 95], ['sameday', 105]] as const) {
+        const args = (expected: number) => [JSON.stringify({ ...customer, shipping_method: method }), JSON.stringify(items), 'a'.repeat(64), expected]
+        const r = (await db.query<any>('select create_secure_order($1::jsonb,$2::jsonb,null,$3,$4) as result', args(total * 100))).rows[0].result
+        assert.equal(Number(r.total), total)
+        assert.equal(Number((await db.query<any>('select shipping_cost from orders where id=$1', [r.orderId])).rows[0].shipping_cost), total - 80)
+        await assert.rejects(db.query('select create_secure_order($1::jsonb,$2::jsonb,null,$3,$4)', args((total + 5) * 100)))
+      }
     })
   } finally { await db.close() }
 })

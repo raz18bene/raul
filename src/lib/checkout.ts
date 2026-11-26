@@ -7,6 +7,15 @@ export function money(value: unknown): number {
   if (!Number.isFinite(amount) || amount < 0 || cents > 99999999 || Math.abs(amount * 100 - cents) > 0.00001) throw new ApiError(400, 'Sumă invalidă.')
   return cents
 }
+// Costul transportului in bani (RON * 100), stabilit DOAR aici si in migratia SQL create_secure_order.
+// Ridicare de la sediu: gratuita. Easybox: 15 lei. Curier SameDay la usa: 25 lei.
+export const SHIPPING_CENTS = { sediu: 0, easybox: 1500, sameday: 2500 } as const
+// Comenzile create inainte de 26.11.2026 au transport 20 lei salvat; le acceptam la factura/plata (ramane validat fata de suma din order_security).
+export const LEGACY_SHIPPING_CENTS = 2000
+export function shippingCents(method: unknown): number {
+  return typeof method === 'string' && Object.prototype.hasOwnProperty.call(SHIPPING_CENTS, method)
+    ? SHIPPING_CENTS[method as keyof typeof SHIPPING_CENTS] : -1
+}
 export function cartItems(value: unknown) {
   if (!Array.isArray(value) || !value.length || value.length > 99) throw new ApiError(400, 'Coș invalid.')
   const seen = new Set<string>()
@@ -29,7 +38,8 @@ export function checkoutInput(raw: Record<string, any>) {
     customer_phone: textField(raw.customerPhone, 50, true), notes: textField(raw.notes, 2000),
     payment_method: raw.paymentMethod, shipping_method: raw.shippingMethod,
   }
-  const shippingCost = raw.shippingMethod === 'sediu' ? 0 : 2000
+  const shippingCost = shippingCents(raw.shippingMethod)
+  if (shippingCost < 0) throw new ApiError(400, 'Metodă de livrare invalidă.')
   if (raw.shippingCost != null && money(raw.shippingCost) !== shippingCost) throw new ApiError(409, 'Costul livrării s-a schimbat. Reîncarcă pagina.')
   let ship: Record<string, any>
   if (raw.shippingMethod === 'easybox') {
@@ -62,15 +72,15 @@ export function checkoutInput(raw: Record<string, any>) {
 }
 export function storedOrderTotal(order: any) {
   if (!order.order_items?.length || order.order_items.length > 99) throw new ApiError(409, 'Comanda necesită verificare.')
-  const shipping = order.shipping_method === 'sediu' ? 0 : ['sameday', 'easybox'].includes(order.shipping_method) ? 2000 : -1
-  if (money(order.shipping_cost) !== shipping) throw new ApiError(409, 'Transport inconsistent.')
+  const shipping = shippingCents(order.shipping_method), stored = money(order.shipping_cost)
+  if (shipping < 0 || (stored !== shipping && !(shipping > 0 && stored === LEGACY_SHIPPING_CENTS))) throw new ApiError(409, 'Transport inconsistent.')
   const items = order.order_items.reduce((sum: number, item: any) => {
     if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0 || item.quantity > 999) throw new ApiError(409, 'Cantități inconsistente.')
     const line = money(item.unit_price) * item.quantity
     if (money(item.total_price) !== line) throw new ApiError(409, 'Linie de comandă inconsistentă.')
     return sum + line
   }, 0)
-  const total = items + shipping
+  const total = items + stored
   if (total <= 0 || total > 99999999 || money(order.total_amount) !== total) throw new ApiError(409, 'Total de comandă inconsistent.')
   return total
 }
