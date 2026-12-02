@@ -668,7 +668,7 @@ function OrderModal({ order, onClose, onUpdate, onDelete, sb }: { order: any, on
       await sb.from('orders').update({ awb_number: d.awbNumber, status: 'shipped' } as any).eq('id', order.id)
       // Factura se emite automat odata cu AWB-ul (daca nu exista deja una). Daca factura eșuează, AWB-ul ramane valid.
       const invMsg = invoice?.number ? '' : await generateInvoice(true)
-      alert(`✅ AWB generat: ${d.awbNumber}` + (invMsg ? '\n' + invMsg + (invMsg.startsWith('❌') ? '\nPoți reîncerca din butonul „Emite factură în Oblio".' : '') : ''))
+      alert(`✅ AWB generat: ${d.awbNumber}` + (d.warning ? '\n⚠️ ' + d.warning : '') + (invMsg ? '\n' + invMsg + (invMsg.startsWith('❌') ? '\nPoți reîncerca din butonul „Emite factură în Oblio".' : '') : ''))
       onUpdate()
     } else {
       // d.error e acum un mesaj deja tradus in romana, cu exact ce camp e gresit

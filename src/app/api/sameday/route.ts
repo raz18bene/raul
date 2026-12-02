@@ -166,7 +166,7 @@ export async function POST(req: Request) {
         contactPersons: (p.pickupPointContactPerson || []).map((c: any) => ({ id: c.id, name: c.name, default: !!c.defaultContactPerson })),
       }))
       const svList: any[] = Array.isArray(svJson) ? svJson : (svJson?.data || svJson?.services || [])
-      const services = svList.map((s: any) => ({ id: s.id, name: s.name, code: s.code ?? s.serviceCode ?? '' }))
+      const services = svList.map((s: any) => ({ id: s.id, name: s.name, code: s.code ?? s.serviceCode ?? '', optionalTaxes: (s.serviceOptionalTaxes || []).map((t: any) => ({ id: t.id, name: t.name, code: t.code })) }))
       return NextResponse.json({ success: true, pickupPoints, services, servicesRaw: services.length ? undefined : svJson })
     } catch (e: any) {
       return NextResponse.json({ success: false, error: e.message }, { status: 500 })
@@ -244,6 +244,21 @@ export async function POST(req: Request) {
       if (isLocker) payload.lockerLastMile = lockerId
       // Predare personala: tu duci coletul la punctul fix SameDay (ex. punctul de colectare din magazin)
       if (personalHandover) payload.lockerFirstMile = firstMileId
+      // In eAWB, bifa „Predare personala” apare ca serviciu suplimentar ("Predare personala in punct fix").
+      // Il cautam in lista de taxe optionale a serviciului folosit si il trimitem ca serviceTaxes.
+      let handoverNote = ''
+      if (personalHandover) {
+        try {
+          const sr = await fetch('https://api.sameday.ro/api/client/services', { headers: { 'X-AUTH-TOKEN': token } })
+          const sj: any = sr.ok ? await sr.json() : null
+          const list: any[] = Array.isArray(sj) ? sj : (sj?.data || sj?.services || [])
+          const svc = list.find((x: any) => Number(x.id) === service)
+          const norm = (t: any) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          const tax = (svc?.serviceOptionalTaxes || []).find((t: any) => /predare\s+personal/.test(norm(t.name)))
+          if (tax?.code) payload.serviceTaxes = [tax.code]
+          else handoverNote = 'Serviciul suplimentar „Predare personală” nu e disponibil pentru serviciul SameDay folosit; AWB-ul a fost creat doar cu punctul de predare.'
+        } catch { handoverNote = 'Nu am putut verifica serviciul suplimentar „Predare personală” la SameDay.' }
+      }
       // Optional — doar daca ai configurat un punct de retur in contul SameDay
       if (process.env.SAMEDAY_RETURN_LOCATION_ID) {
         payload.returnLocationId = parseInt(process.env.SAMEDAY_RETURN_LOCATION_ID)
@@ -266,7 +281,7 @@ export async function POST(req: Request) {
           : (d?.message || `SameDay a respins cererea (${r.status}), fără detalii suplimentare.`)
         return NextResponse.json({ success: false, error: friendlyMessage, details: d ?? rawText?.slice(0, 800) }, { status: 400 })
       }
-      return NextResponse.json({ success: true, awbNumber: d?.awbNumber })
+      return NextResponse.json({ success: true, awbNumber: d?.awbNumber, warning: handoverNote || undefined, serviceTaxes: payload.serviceTaxes })
     } catch (e: any) {
       console.error('Eroare SameDay create-awb:', e)
       return NextResponse.json({ success: false, error: e.message }, { status: 500 })
