@@ -273,6 +273,29 @@ export async function POST(req: Request) {
     }
   }
 
+  // ── Anulare AWB (ca sa-l poti regenera cu alte optiuni, ex. predare personala la punct) ──
+  if (action === 'delete-awb') {
+    const awb = typeof body.awbNumber === 'string' ? body.awbNumber.trim() : ''
+    if (!/^[A-Za-z0-9]{6,40}$/.test(awb)) {
+      return NextResponse.json({ success: false, error: 'Număr AWB invalid.' }, { status: 400 })
+    }
+    try {
+      const token = await getSamedayToken()
+      const r = await fetch(`https://api.sameday.ro/api/awb/${encodeURIComponent(awb)}`, {
+        method: 'DELETE',
+        headers: { 'X-AUTH-TOKEN': token },
+      })
+      if (!r.ok && r.status !== 404) {
+        const t = (await r.text()).slice(0, 400)
+        return NextResponse.json({ success: false, error: `SameDay nu a putut anula AWB-ul (${r.status}). Dacă a fost deja predat/ridicat, anulează-l din eAWB. ${t}` }, { status: 400 })
+      }
+      return NextResponse.json({ success: true })
+    } catch (e: any) {
+      console.error('Eroare SameDay delete-awb:', e)
+      return NextResponse.json({ success: false, error: e.message }, { status: 500 })
+    }
+  }
+
   return NextResponse.json({ success: false, error: 'Unknown action' }, { status: 400 })
 }
 

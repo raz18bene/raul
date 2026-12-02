@@ -678,6 +678,29 @@ function OrderModal({ order, onClose, onUpdate, onDelete, sb }: { order: any, on
     setAwbLoading(false)
   }
 
+  async function cancelAWB() {
+    const awb = (order as any).awb_number
+    if (!awb) return
+    if (!confirm(`Anulezi AWB-ul ${awb} la SameDay ca să-l refaci (de ex. cu predare personală la punct)?\n\nFactura emisă NU se anulează.`)) return
+    setAwbLoading(true)
+    const { data: sess } = await sb.auth.getSession()
+    const r = await fetch('/api/sameday', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete-awb', accessToken: sess?.session?.access_token || '', awbNumber: awb }),
+    })
+    const d = await r.json().catch(() => ({}))
+    if (d.success) {
+      const { error } = await sb.from('orders').update({ awb_number: null, status: 'processing' } as any).eq('id', order.id)
+      if (error) { alert('❌ AWB anulat la SameDay, dar nu l-am putut scoate din comandă: ' + error.message) }
+      else { (order as any).awb_number = null; setStatus('processing'); alert('✅ AWB anulat. Acum poți bifa „Predare personală" și genera din nou AWB-ul.') }
+      onUpdate()
+    } else {
+      alert('❌ ' + (d.error || 'Nu am putut anula AWB-ul.'))
+    }
+    setAwbLoading(false)
+  }
+
   const addr = order.shipping_address || {}
   const statusColors: Record<string, string> = { pending: '#ed8936', processing: '#00d9ff', shipped: '#48bb78', delivered: '#48bb78', cancelled: '#f56565' }
 
@@ -754,7 +777,11 @@ function OrderModal({ order, onClose, onUpdate, onDelete, sb }: { order: any, on
         {(order as any).awb_number ? (
           <div style={{ padding: '0.75rem 1rem', background: 'rgba(72,187,120,0.1)', border: '1px solid var(--success)', borderRadius: 8, marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ color: 'var(--success)', fontWeight: 600 }}>🏷️ AWB: {(order as any).awb_number}</span>
-            <a href={`https://sameday.ro/tracking?awb=${(order as any).awb_number}`} target="_blank" style={{ color: 'var(--primary)', fontSize: '0.85rem' }}>Track →</a>
+            <span style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+              <a href={`https://sameday.ro/tracking?awb=${(order as any).awb_number}`} target="_blank" style={{ color: 'var(--primary)', fontSize: '0.85rem' }}>Track →</a>
+              <button type="button" onClick={cancelAWB} disabled={awbLoading} className="btn btn-secondary btn-sm"
+                title="Anulează AWB-ul la SameDay ca să-l poți genera din nou cu alte opțiuni (ex. predare personală la punct)">↩️ Anulează AWB</button>
+            </span>
           </div>
         ) : shippingMethod !== 'sediu' ? (
           <>
