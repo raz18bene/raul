@@ -668,7 +668,7 @@ function OrderModal({ order, onClose, onUpdate, onDelete, sb }: { order: any, on
       await sb.from('orders').update({ awb_number: d.awbNumber, status: 'shipped' } as any).eq('id', order.id)
       // Factura se emite automat odata cu AWB-ul (daca nu exista deja una). Daca factura eșuează, AWB-ul ramane valid.
       const invMsg = invoice?.number ? '' : await generateInvoice(true)
-      alert(`✅ AWB generat: ${d.awbNumber}` + (d.warning ? '\n⚠️ ' + d.warning : '') + (invMsg ? '\n' + invMsg + (invMsg.startsWith('❌') ? '\nPoți reîncerca din butonul „Emite factură în Oblio".' : '') : ''))
+      alert(`✅ AWB generat: ${d.awbNumber}` + (d.warning ? '\n⚠️ ' + d.warning : '') + (personalHandover ? '\nPredare personală trimisă la SameDay: ' + (d.serviceTaxes?.length ? d.serviceTaxes.join(', ') : 'NU') : '') + (invMsg ? '\n' + invMsg + (invMsg.startsWith('❌') ? '\nPoți reîncerca din butonul „Emite factură în Oblio".' : '') : ''))
       onUpdate()
     } else {
       // d.error e acum un mesaj deja tradus in romana, cu exact ce camp e gresit
@@ -1056,7 +1056,7 @@ export default function AdminPage() {
             const d = await r.json()
             if (!d.success) { alert('❌ ' + (d.error || 'Eroare')); return }
             const pp = (d.pickupPoints || []).map((p: any) => `${p.id} — ${p.alias || ''} (${p.address || ''})`).join('\n') || '(niciunul)'
-            const sv = (d.services || []).map((s: any) => `${s.id} — ${s.name} (cod: ${s.code})`).join('\n') || '(niciun serviciu returnat)'
+            const sv = (d.services || []).map((s: any) => `${s.id} — ${s.name} (cod: ${s.code})` + ((s.optionalTaxes || []).length ? '\n     opțiuni: ' + s.optionalTaxes.map((t: any) => `${t.name} [${t.code}]`).join('; ') : '')).join('\n') || '(niciun serviciu returnat)'
             console.log('SameDay puncte de ridicare:', d.pickupPoints, 'servicii:', d.services)
             alert('SERVICII (id — nume):\n' + sv + '\n\nPUNCTE DE RIDICARE (id — nume):\n' + pp)
           }}>🔎 ID-uri SameDay</button>
