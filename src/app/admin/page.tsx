@@ -799,11 +799,11 @@ function OrderModal({ order, onClose, onUpdate, onDelete, sb }: { order: any, on
             </label>
             {personalHandover && (
               <div style={{ marginTop: '0.6rem', paddingLeft: '1.5rem' }}>
-                {dropLocker ? (
-                  <p style={{ marginBottom: '0.4rem' }}>📍 Predăm la: <strong style={{ color: 'var(--text-primary)' }}>{dropLocker.name}</strong><br />{dropLocker.address}, {dropLocker.city}</p>
-                ) : (
-                  <p style={{ marginBottom: '0.4rem' }}>Nu ai ales punctul de predare. Se folosește punctul implicit din setări, dacă există.</p>
-                )}
+                <p style={{ marginBottom: '0.4rem' }}>✅ Opțiunea „Predare personală în orice punct de livrare” se bifează automat în eAWB. Nu trebuie ales un punct.</p>
+                {dropLocker && <p style={{ marginBottom: '0.4rem' }}>📍 Punct ales (opțional): <strong style={{ color: 'var(--text-primary)' }}>{dropLocker.name}</strong>, {dropLocker.city}</p>}
+                <button type="button" onClick={() => setDropMapOpen(true)} className="btn btn-secondary btn-sm">🗺️ {dropLocker ? 'Schimbă punctul de predare' : 'Alege un punct anume (opțional)'}</button>
+              </div>
+            )}
                 <button type="button" onClick={() => setDropMapOpen(true)} className="btn btn-secondary btn-sm">🗺️ {dropLocker ? 'Schimbă punctul de predare' : 'Alege punctul de predare pe hartă'}</button>
               </div>
             )}

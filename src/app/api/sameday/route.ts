@@ -166,7 +166,7 @@ export async function POST(req: Request) {
         contactPersons: (p.pickupPointContactPerson || []).map((c: any) => ({ id: c.id, name: c.name, default: !!c.defaultContactPerson })),
       }))
       const svList: any[] = Array.isArray(svJson) ? svJson : (svJson?.data || svJson?.services || [])
-      const services = svList.map((s: any) => ({ id: s.id, name: s.name, code: s.code ?? s.serviceCode ?? '', optionalTaxes: (s.serviceOptionalTaxes || []).map((t: any) => ({ id: t.id, name: t.name, code: t.code })) }))
+      const services = svList.map((s: any) => ({ id: s.id, name: s.name, code: s.code ?? s.serviceCode ?? '', optionalTaxes: (s.serviceOptionalTaxes || []).map((t: any) => ({ id: t.id, name: t.name, code: t.taxCode ?? t.code })) }))
       const rawServices = svList.filter((s: any) => [7, 15, 57].includes(Number(s.id)))
       return NextResponse.json({ success: true, pickupPoints, services, rawServices, servicesRaw: services.length ? undefined : svJson })
     } catch (e: any) {
@@ -198,7 +198,6 @@ export async function POST(req: Request) {
         !pickupPoint || isNaN(pickupPoint) ? 'SAMEDAY_PICKUP_POINT' : null,
         !service || isNaN(service) ? serviceEnvName : null,
         !contactPerson || isNaN(contactPerson) ? 'SAMEDAY_CONTACT_PERSON' : null,
-        personalHandover && (!firstMileId || isNaN(firstMileId)) ? 'punctul de predare (alege-l pe hartă la „Predare personală” sau setează SAMEDAY_FIRST_MILE_LOCKER_ID)' : null,
       ].filter(Boolean)
       if (missingEnv.length) {
         return NextResponse.json({
@@ -244,21 +243,34 @@ export async function POST(req: Request) {
       // Livrare in easybox: coletul ajunge in lockerul ales de client
       if (isLocker) payload.lockerLastMile = lockerId
       // Predare personala: tu duci coletul la punctul fix SameDay (ex. punctul de colectare din magazin)
-      if (personalHandover) payload.lockerFirstMile = firstMileId
+      // Punctul de predare e optional: bifa „Predare personala in orice punct de livrare” din eAWB nu cere un punct anume.
+      if (personalHandover && firstMileId && !isNaN(firstMileId)) payload.lockerFirstMile = firstMileId
       // In eAWB, bifa „Predare personala” apare ca serviciu suplimentar ("Predare personala in punct fix").
       // Il cautam in lista de taxe optionale a serviciului folosit si il trimitem ca serviceTaxes.
       let handoverNote = ''
       if (personalHandover) {
+        let taxes: any[] = []
+        let svc: any = null
         try {
           const sr = await fetch('https://api.sameday.ro/api/client/services', { headers: { 'X-AUTH-TOKEN': token } })
           const sj: any = sr.ok ? await sr.json() : null
           const list: any[] = Array.isArray(sj) ? sj : (sj?.data || sj?.services || [])
-          const svc = list.find((x: any) => Number(x.id) === service)
-          const norm = (t: any) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-          const tax = (svc?.serviceOptionalTaxes || []).find((t: any) => /predare\s+personal/.test(norm(t.name)))
-          if (tax?.code) payload.serviceTaxes = [tax.code]
-          else handoverNote = 'Serviciul suplimentar „Predare personală” nu e disponibil pentru serviciul SameDay folosit; AWB-ul a fost creat doar cu punctul de predare.'
-        } catch { handoverNote = 'Nu am putut verifica serviciul suplimentar „Predare personală” la SameDay.' }
+          svc = list.find((x: any) => Number(x.id) === service)
+          taxes = svc?.serviceOptionalTaxes || []
+        } catch { /* tratat mai jos */ }
+        const norm = (t: any) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        const taxCodeOf = (t: any) => String(t?.taxCode ?? t?.code ?? '')
+        const tax = taxes.find((t: any) => taxCodeOf(t) === 'PDO') || taxes.find((t: any) => /predare|personal|first\s*mile|punct\s+(fix|de\s+livrare)/.test(norm(t.name)))
+        if (tax && taxCodeOf(tax)) {
+          payload.serviceTaxes = [taxCodeOf(tax)]
+        } else {
+          // Nu cream un AWB (costa bani) fara optiunea ceruta: aratam ce optiuni exista ca sa o putem potrivi.
+          const avail = taxes.map((t: any) => `${t.name} [${taxCodeOf(t)}]`).join('; ') || 'niciuna returnată de SameDay'
+          return NextResponse.json({
+            success: false,
+            error: `Nu am găsit opțiunea „Predare personală în orice punct de livrare” pentru serviciul SameDay ${service}${svc?.name ? ' (' + svc.name + ')' : ''}. Opțiuni disponibile: ${avail}. AWB-ul NU a fost creat. Trimite-mi acest mesaj.`,
+          }, { status: 400 })
+        }
       }
       // Optional — doar daca ai configurat un punct de retur in contul SameDay
       if (process.env.SAMEDAY_RETURN_LOCATION_ID) {
