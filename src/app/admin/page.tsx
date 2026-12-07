@@ -1059,6 +1059,7 @@ export default function AdminPage() {
             const sv = (d.services || []).map((s: any) => `${s.id} — ${s.name} (cod: ${s.code})` + ((s.optionalTaxes || []).length ? '\n     opțiuni: ' + s.optionalTaxes.map((t: any) => `${t.name} [${t.code}]`).join('; ') : '')).join('\n') || '(niciun serviciu returnat)'
             console.log('SameDay puncte de ridicare:', d.pickupPoints, 'servicii:', d.services)
             alert('SERVICII (id — nume):\n' + sv + '\n\nPUNCTE DE RIDICARE (id — nume):\n' + pp)
+            if (d.rawServices) prompt('Selectează tot (Ctrl/Cmd+A), copiază (Ctrl/Cmd+C) și trimite-mi textul:', JSON.stringify(d.rawServices))
           }}>🔎 ID-uri SameDay</button>
           <button onClick={() => { sb!.auth.signOut(); setAuthed(false) }}
             title="Ieși din contul de admin"

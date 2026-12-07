@@ -167,7 +167,8 @@ export async function POST(req: Request) {
       }))
       const svList: any[] = Array.isArray(svJson) ? svJson : (svJson?.data || svJson?.services || [])
       const services = svList.map((s: any) => ({ id: s.id, name: s.name, code: s.code ?? s.serviceCode ?? '', optionalTaxes: (s.serviceOptionalTaxes || []).map((t: any) => ({ id: t.id, name: t.name, code: t.code })) }))
-      return NextResponse.json({ success: true, pickupPoints, services, servicesRaw: services.length ? undefined : svJson })
+      const rawServices = svList.filter((s: any) => [7, 15, 57].includes(Number(s.id)))
+      return NextResponse.json({ success: true, pickupPoints, services, rawServices, servicesRaw: services.length ? undefined : svJson })
     } catch (e: any) {
       return NextResponse.json({ success: false, error: e.message }, { status: 500 })
     }
