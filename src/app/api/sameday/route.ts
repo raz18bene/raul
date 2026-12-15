@@ -243,8 +243,6 @@ export async function POST(req: Request) {
       // Livrare in easybox: coletul ajunge in lockerul ales de client
       if (isLocker) payload.lockerLastMile = lockerId
       // Predare personala: tu duci coletul la punctul fix SameDay (ex. punctul de colectare din magazin)
-      // Punctul de predare e optional: bifa „Predare personala in orice punct de livrare” din eAWB nu cere un punct anume.
-      if (personalHandover && firstMileId && !isNaN(firstMileId)) payload.lockerFirstMile = firstMileId
       // In eAWB, bifa „Predare personala” apare ca serviciu suplimentar ("Predare personala in punct fix").
       // Il cautam in lista de taxe optionale a serviciului folosit si il trimitem ca serviceTaxes.
       let handoverNote = ''

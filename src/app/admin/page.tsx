@@ -649,7 +649,6 @@ function OrderModal({ order, onClose, onUpdate, onDelete, sb }: { order: any, on
         accessToken: sess?.session?.access_token || '',
         lockerId: shippingMethod === 'easybox' && locker ? locker.id : undefined,
         personalHandover,
-        firstMileLockerId: personalHandover && dropLocker ? dropLocker.id : undefined,
         orderNumber: order.order_number,
         recipientName: order.customer_name,
         recipientPhone: order.customer_phone,
@@ -795,18 +794,8 @@ function OrderModal({ order, onClose, onUpdate, onDelete, sb }: { order: any, on
             <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', marginTop: '0.75rem', cursor: 'pointer' }}
               title="Bifează dacă predai tu coletul personal la un punct SameDay (ex. easybox) în loc să vină curierul la ridicare">
               <input type="checkbox" checked={personalHandover} onChange={e => setPersonalHandover(e.target.checked)} style={{ marginTop: 3 }} />
-              <span>Predare personală în orice punct de livrare SameDay — predăm noi coletul la un punct. Debifează dacă vrei să vină curierul să-l ridice.</span>
+              <span>Predare personală în orice punct de livrare — predăm noi coletul. Se bifează automat și în eAWB. Debifează dacă vrei să vină curierul să-l ridice.</span>
             </label>
-            {personalHandover && (
-              <div style={{ marginTop: '0.6rem', paddingLeft: '1.5rem' }}>
-                <p style={{ marginBottom: '0.4rem' }}>✅ Opțiunea „Predare personală în orice punct de livrare” se bifează automat în eAWB. Nu trebuie ales un punct.</p>
-                {dropLocker && <p style={{ marginBottom: '0.4rem' }}>📍 Punct ales (opțional): <strong style={{ color: 'var(--text-primary)' }}>{dropLocker.name}</strong>, {dropLocker.city}</p>}
-                <button type="button" onClick={() => setDropMapOpen(true)} className="btn btn-secondary btn-sm">🗺️ {dropLocker ? 'Schimbă punctul de predare' : 'Alege un punct anume (opțional)'}</button>
-              </div>
-            )}
-                <button type="button" onClick={() => setDropMapOpen(true)} className="btn btn-secondary btn-sm">🗺️ {dropLocker ? 'Schimbă punctul de predare' : 'Alege punctul de predare pe hartă'}</button>
-              </div>
-            )}
           </div>
           <button onClick={generateAWB} disabled={awbLoading}
             title="Creează automat eticheta de livrare SameDay pentru această comandă și trece statusul pe 'shipped'"
@@ -841,10 +830,6 @@ function OrderModal({ order, onClose, onUpdate, onDelete, sb }: { order: any, on
           </button>
         )}
 
-        {dropMapOpen && (
-          <EasyboxMap open={dropMapOpen} onClose={() => setDropMapOpen(false)} onSelect={setDropLocker} selectedId={dropLocker?.id} large
-            title="📍 Alege punctul SameDay unde predai coletul" />
-        )}
 
         {mapOpen && (
           <EasyboxMap open={mapOpen} onClose={() => setMapOpen(false)} onSelect={changeLocker} selectedId={locker?.id} large initialQuery={addr.city || ''}
