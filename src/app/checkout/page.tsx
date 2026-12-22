@@ -246,7 +246,6 @@ export default function CheckoutPage() {
                     style={{ flex: '1', minWidth: '170px' }}
                     onClick={() => {
                       setShipping(opt.value)
-                      if (opt.value === 'sediu' && payment === 'card') setPayment('ramburs')
                     }}
                   >
                     <input type="radio" name="shipping" value={opt.value} checked={shipping === opt.value} onChange={() => {}} style={{ display: 'none' }} />
@@ -401,7 +400,7 @@ export default function CheckoutPage() {
               <h2 className="card-title">4. Metodă de Plată</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 {[
-                  { value: 'card' as Payment, icon: '💳', label: 'Card Online', sub: 'Securizat prin Stripe (Visa/Mastercard)', disabled: shipping === 'sediu' },
+                  { value: 'card' as Payment, icon: '💳', label: 'Card Online', sub: 'Securizat prin Stripe (Visa/Mastercard)', disabled: false },
                   { value: 'transfer' as Payment, icon: '🏦', label: 'Transfer Bancar', sub: 'Detalii pe email după plasare', disabled: false },
                   { value: 'ramburs' as Payment, icon: '💵', label: shipping === 'sediu' ? 'Numerar / POS la sediu' : 'Ramburs (Numerar/POS)', sub: shipping === 'sediu' ? 'Plătești la ridicare' : 'La livrare prin curier', disabled: false },
                 ].filter(o => !o.disabled).map(opt => (

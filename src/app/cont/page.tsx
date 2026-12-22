@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getSupabase } from '@/lib/supabase'
 import type { Order, OrderItem } from '@/types'
+import { canCustomerCancel } from '@/lib/order-cancel'
 
 const statusLabels: Record<string, string> = {
   pending: 'În așteptare', processing: 'În procesare', shipped: 'Expediată',
@@ -79,6 +80,25 @@ export default function ContPage() {
     setProfile(prof || { id: u.id, full_name: '', phone: '', address: '', city: '', county: '', postal_code: '' })
     setOrders((ords as any) || [])
     setLoadingOrders(false)
+  }
+
+  const [cancelling, setCancelling] = useState<string | null>(null)
+  async function cancelOrder(o: any) {
+    const paidOnline = o.payment_status === 'paid' && o.payment_method === 'card'
+    if (!confirm(`Anulezi comanda ${o.order_number}?` + (paidOnline ? '\nSuma plătită online va fi rambursată pe card (3–10 zile lucrătoare).' : ''))) return
+    setCancelling(o.id)
+    try {
+      const { data: sess } = await sb.auth.getSession()
+      const r = await fetch('/api/orders/cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sess.session?.access_token || ''}` },
+        body: JSON.stringify({ orderId: o.id }),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d.success) alert('❌ ' + (d.error || 'Comanda nu a putut fi anulată.'))
+      else alert(d.refunded ? '✅ Comanda a fost anulată, iar suma va fi rambursată pe card.' : '✅ Comanda a fost anulată.')
+      if (user) await loadAccount(user)
+    } finally { setCancelling(null) }
   }
 
   async function handleAuth(e: React.FormEvent) {
@@ -275,6 +295,12 @@ export default function ContPage() {
                   {(o.order_items || []).map(it => `${it.product_name} ×${it.quantity}`).join(', ')}
                 </p>
                 <p style={{ color: 'var(--primary)', fontWeight: 600, marginTop: '0.4rem' }}>{o.total_amount} RON</p>
+                {canCustomerCancel(o) && (
+                  <button type="button" className="btn btn-secondary btn-sm" disabled={cancelling === o.id} onClick={() => cancelOrder(o)}
+                    style={{ marginTop: '0.6rem' }}>
+                    {cancelling === o.id ? 'Se anulează...' : '✖ Anulează comanda'}
+                  </button>
+                )}
               </div>
             ))}
           </div>
