@@ -89,7 +89,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       itemCondition: 'https://schema.org/NewCondition',
       availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       seller: { '@id': `${SITE_URL}/#organization` },
-      ...offerPolicies(product.categories?.slug, product.stock > 0),
+      ...offerPolicies(product.categories?.slug),
     },
   }
   const parentPath = categoryPath(product.categories?.slug)

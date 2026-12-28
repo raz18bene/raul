@@ -27,12 +27,27 @@ test('JSON-LD safely round-trips catalog text including a closing script tag', (
   assert.deepEqual(JSON.parse(text), value)
 })
 
-test('commercial markup follows published policies, excluding custom goods and unknown restock dates', () => {
-  const policy = offerPolicies('filamente-3d', true)
-  assert.equal(policy.shippingDetails?.shippingRate.value, 25)
-  assert.equal(policy.hasMerchantReturnPolicy?.merchantReturnDays, 14)
-  assert.match(policy.hasMerchantReturnPolicy!.returnFees, /ReturnFeesCustomerResponsibility$/)
-  assert.equal(offerPolicies('filamente-3d', false).shippingDetails, undefined)
-  assert.equal(offerPolicies('print-3d', true).hasMerchantReturnPolicy, undefined)
-  assert.doesNotMatch(JSON.stringify(policy), /aggregateRating|review|handlingTime/)
+test('standard goods declare the courier policy independently of stock and restock dates', () => {
+  for (const slug of ['filamente-3d', 'componente-electronice', 'accesorii', 'piese-imprimante-3d']) {
+    const policy = offerPolicies(slug)
+    const shipping = policy.shippingDetails
+    assert.ok(shipping)
+    assert.equal(shipping['@type'], 'OfferShippingDetails')
+    assert.equal(shipping.shippingDestination.addressCountry, 'RO')
+    assert.deepEqual(shipping.shippingRate, { '@type': 'MonetaryAmount', value: 25, currency: 'RON' })
+    assert.deepEqual(shipping.deliveryTime.transitTime, {
+      '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY',
+    })
+    assert.match(shipping.shippingSettingsLink, /\/politica-livrare$/)
+    assert.equal(policy.hasMerchantReturnPolicy?.merchantReturnDays, 14)
+    assert.match(policy.hasMerchantReturnPolicy!.returnFees, /ReturnFeesCustomerResponsibility$/)
+    assert.doesNotMatch(JSON.stringify(policy), /aggregateRating|review|handlingTime|availabilityStarts/)
+  }
+})
+
+test('custom print requests and unknown categories do not inherit standard shipping', () => {
+  for (const slug of ['print-3d', 'unknown', undefined]) {
+    assert.equal(offerPolicies(slug).shippingDetails, undefined)
+    assert.equal(offerPolicies(slug).hasMerchantReturnPolicy, undefined)
+  }
 })

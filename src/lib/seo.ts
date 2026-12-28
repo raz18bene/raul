@@ -30,19 +30,21 @@ export function categoryPath(slug?: string): string | undefined {
 
 // Values from the existing delivery/return pages; no invented ratings or deadlines.
 // Only standard catalog goods use this policy, not custom print requests.
-export function offerPolicies(slug: string | undefined, inStock: boolean) {
+export function offerPolicies(slug: string | undefined) {
   if (!['filamente-3d', 'componente-electronice', 'accesorii', 'piese-imprimante-3d'].includes(slug ?? '')) {
     return { shippingDetails: undefined, hasMerchantReturnPolicy: undefined }
   }
   return {
-    ...(inStock ? { shippingDetails: {
+    // The courier tariff applies to the whole catalog. Transit starts at pickup,
+    // independently of availability. Do not infer a dispatch or restock date.
+    shippingDetails: {
       '@type': 'OfferShippingDetails',
       shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'RO' },
       shippingRate: { '@type': 'MonetaryAmount', value: 25, currency: 'RON' },
       deliveryTime: { '@type': 'ShippingDeliveryTime',
         transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' } },
       shippingSettingsLink: `${SITE_URL}/politica-livrare`,
-    } } : {}),
+    },
     hasMerchantReturnPolicy: {
       '@type': 'MerchantReturnPolicy', applicableCountry: 'RO',
       returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
