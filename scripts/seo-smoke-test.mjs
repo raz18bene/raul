@@ -158,8 +158,16 @@ try {
     assert.equal(schema.offers.availability, 'https://schema.org/' + (p.stock ? 'InStock' : 'OutOfStock'))
     assert.equal(schema.description, p.description)
     assert.equal(schema.offers.hasMerchantReturnPolicy.merchantReturnDays, 14)
-    if (p.stock) assert.equal(schema.offers.shippingDetails.shippingRate.value, 20)
-    else assert.equal(schema.offers.shippingDetails, undefined)
+    const shipping = schema.offers.shippingDetails
+    assert.equal(shipping?.['@type'], 'OfferShippingDetails', 'shipping policy must survive stock changes')
+    assert.equal(shipping.shippingDestination.addressCountry, 'RO')
+    assert.equal(shipping.shippingRate.value, 25)
+    assert.equal(shipping.shippingRate.currency, schema.offers.priceCurrency)
+    assert.deepEqual(shipping.deliveryTime.transitTime, {
+      '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY',
+    })
+    assert.equal(shipping.deliveryTime.handlingTime, undefined)
+    assert.equal(schema.offers.availabilityStarts, undefined)
     assert.equal(schema.aggregateRating, undefined)
     assert.doesNotMatch(html, /<script>neexecutabil/)
     if (!p.is_active) assert.match(meta(html, 'robots'), /noindex/)
