@@ -6,6 +6,8 @@ import type { Product } from '@/types'
 import { SITE_URL, SITE_NAME } from '@/lib/site'
 import { categoryPath, offerPolicies, serializeJsonLd } from '@/lib/seo'
 import ProductClient from './ProductClient'
+import { getRelated } from '@/lib/related-server'
+import { availableCollections } from '@/lib/collections'
 
 // Pagina de produs randata pe server: Google primeste direct titlul, descrierea, pretul si
 // datele structurate (JSON-LD) in HTML, fara sa depinda de JavaScript.
@@ -93,6 +95,8 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     },
   }
   const parentPath = categoryPath(product.categories?.slug)
+  const groups = availableCollections(product.categories?.slug ?? '', [product])
+  const recommended = await getRelated(product)
   const breadcrumbLd = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -109,7 +113,11 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbLd) }} />
-      <ProductClient productId={product.id} initialProduct={product} />
+      {parentPath && <nav aria-label="Categorii produs" style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
+        <a href={parentPath}>{product.categories?.name}</a>
+        {groups.map(g => <a key={g.path} href={g.path}>{g.title}</a>)}
+      </nav>}
+      <ProductClient key={product.id} product={product} recommended={recommended} />
     </>
   )
 }

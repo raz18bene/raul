@@ -2,17 +2,24 @@
 import { useEffect, useState, useMemo } from 'react'
 import { Product } from '@/types'
 import ProductCard from './ProductCard'
+import { availableCollections, sections, collections } from '@/lib/collections'
 
 interface Props {
   categorySlug: string
+  collectionPath?: string
   title: string
   subtitle?: string
   initialProducts: Product[]
   seoContent?: { heading: string; paragraphs: string[] }
 }
 
-export default function ProductsPage({ categorySlug, title, subtitle, initialProducts, seoContent }: Props) {
+export default function ProductsPage({ categorySlug, collectionPath, title, subtitle, initialProducts, seoContent }: Props) {
   const products = initialProducts
+  const links = useMemo(() => {
+    const current = collections.find(c => c.path === collectionPath)
+    if (current) return [{ path: '/' + current.section, label: '← ' + sections[current.section].label }]
+    return availableCollections(categorySlug, initialProducts)
+  }, [collectionPath, categorySlug, initialProducts])
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('default')
   const [filterAvail, setFilterAvail] = useState('all')
@@ -21,7 +28,7 @@ export default function ProductsPage({ categorySlug, title, subtitle, initialPro
 
   // Cheia sub care tinem textul cautat, separata pe categorie — ca sa nu se amestece
   // cautarea de la Filamente cu cea de la Componente, de exemplu.
-  const searchStorageKey = `tn_search_${categorySlug}`
+  const searchStorageKey = `tn_search_${collectionPath || categorySlug}`
 
   useEffect(() => {
     // La revenirea pe pagina asta (ex. dupa "Back" de pe un produs), recitim cautarea
@@ -117,6 +124,14 @@ export default function ProductsPage({ categorySlug, title, subtitle, initialPro
       <div className="page-header animate-fade-down">
         <h1 className="page-title">{title}</h1>
         {subtitle && <p className="page-subtitle">{subtitle}</p>}
+        {links.length > 0 && (
+          <nav aria-label="Navigare în catalog" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0.6rem', marginTop: '1.2rem' }}>
+            {links.map(link => <a href={link.path} key={link.path}
+              style={{ color: 'var(--primary)', border: '1px solid var(--border)', borderRadius: '2rem', padding: '0.5rem 1rem', fontWeight: 600, fontSize: '0.9rem' }}>
+              {link.label}
+            </a>)}
+          </nav>
+        )}
       </div>
 
       {/* Search + Sort bar */}

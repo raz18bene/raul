@@ -1,51 +1,25 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabaseClient } from '@/lib/supabase'
+import type { Card } from '@/lib/related'
 import { Product } from '@/types'
 import { useCart } from '@/hooks/useCart'
 import Link from 'next/link'
 
-export default function ProductClient({ productId, initialProduct }: { productId: string; initialProduct?: Product | null }) {
+export default function ProductClient({ product, recommended }: { product: Product; recommended: Card[] }) {
   const router = useRouter()
   const { addToCart } = useCart()
-  // Produsul vine deja incarcat de pe server (pentru Google si pentru viteza); daca lipseste,
-  // il aducem din browser ca inainte.
-  const [product, setProduct] = useState<Product | null>(initialProduct ?? null)
-  const [loading, setLoading] = useState(!initialProduct)
   const [qty, setQty] = useState(1)
-  const [mainImg, setMainImg] = useState(initialProduct?.images?.[0] || '')
+  const [mainImg, setMainImg] = useState(product.images?.[0] || '')
   const [added, setAdded] = useState(false)
-  const [recommended, setRecommended] = useState<Product[]>([])
-
-  useEffect(() => {
-    if (!productId) return
-    const sb = supabaseClient()
-    function loadRecommended(p: Product | null) {
-      if (p?.recommended_ids?.length) {
-        sb.from('products').select('*').in('id', p.recommended_ids).eq('is_active', true).then(({ data: r }) => setRecommended(r || []))
-      }
-    }
-    if (initialProduct) { loadRecommended(initialProduct); return }
-    sb.from('products').select('*, categories(name,slug)').eq('id', productId).single().then(({ data }) => {
-      setProduct(data)
-      setMainImg(data?.images?.[0] || '')
-      setLoading(false)
-      loadRecommended(data)
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [productId])
-
-  if (loading) return <div className="loading-state"><div className="spinner" /></div>
-  if (!product) return <div className="empty-state"><p>Produsul nu a fost găsit.</p><Link href="/" className="btn btn-primary" style={{ marginTop: '1rem' }}>Acasă</Link></div>
 
   const price = parseFloat(String(product.sale_price ?? product.price ?? 0)) || 0
   const inStock = product.stock > 0
   const lowStock = product.stock > 0 && product.stock <= 10
 
   function handleAdd() {
-    addToCart({ id: product!.id, name: product!.name, price, images: product!.images || [], stock: product!.stock, sku: product!.sku }, qty)
+    addToCart({ id: product.id, name: product.name, price, images: product.images || [], stock: product.stock, sku: product.sku }, qty)
     setAdded(true)
     setTimeout(() => setAdded(false), 1500)
   }
@@ -114,7 +88,7 @@ export default function ProductClient({ productId, initialProduct }: { productId
             <div className="qty-control">
               <button className="qty-btn" onClick={() => setQty(q => Math.max(1, q - 1))}>−</button>
               <span className="qty-display">{qty}</span>
-              <button className="qty-btn" onClick={() => setQty(q => Math.min(product!.stock, q + 1))}>+</button>
+              <button className="qty-btn" onClick={() => setQty(q => Math.min(product.stock, q + 1))}>+</button>
             </div>
             <button
               className="btn btn-primary"
@@ -131,19 +105,19 @@ export default function ProductClient({ productId, initialProduct }: { productId
       {recommended.length > 0 && (
         <section style={{ marginTop: '4rem' }}>
           <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.4rem', color: 'var(--primary)', marginBottom: '1.25rem', borderLeft: '3px solid var(--primary)', paddingLeft: '0.75rem' }}>
-            Produse Recomandate
+            Produse recomandate
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '1rem' }}>
             {recommended.map(p => {
               const rPrice = p.sale_price ?? p.price
               return (
-                <Link key={p.id} href={`/product/${p.id}`} style={{ textDecoration: 'none', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '12px', overflow: 'hidden', display: 'block', transition: 'transform 0.2s, border-color 0.2s' }}
+                <Link prefetch={false} key={p.id} href={`/product/${p.id}`} style={{ textDecoration: 'none', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '12px', overflow: 'hidden', display: 'block', transition: 'transform 0.2s, border-color 0.2s' }}
                   onMouseOver={e => { (e.currentTarget as any).style.transform = 'translateY(-3px)'; (e.currentTarget as any).style.borderColor = 'var(--primary)' }}
                   onMouseOut={e => { (e.currentTarget as any).style.transform = ''; (e.currentTarget as any).style.borderColor = 'var(--border)' }}>
-                  {p.images?.[0] && <img src={p.images[0]} alt={p.name} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover' }} />}
+                  {p.images?.[0] && <img loading="lazy" src={p.images[0]} alt={p.name} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover' }} />}
                   <div style={{ padding: '0.75rem' }}>
                     <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>{p.name}</div>
-                    <div style={{ color: 'var(--primary)', fontFamily: 'var(--font-display)', fontWeight: 700 }}>{parseFloat(String(rPrice ?? 0)).toFixed(2)} RON</div>
+                    <div style={{ color: 'var(--primary)', fontFamily: 'var(--font-display)', fontWeight: 700 }}>{parseFloat(String(rPrice ?? 0)).toFixed(2)} RON{p.stock <= 0 && <small> · Fără stoc</small>}</div>
                   </div>
                 </Link>
               )
